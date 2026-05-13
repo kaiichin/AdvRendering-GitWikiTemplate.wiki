@@ -51,7 +51,7 @@ then when an object is needed, the scripts will uses the Get() to take one objec
 
 so instead of creating and destroying object again and again, it will reused the same objects.
 
-### LeanPool
+`LeanPool.cs`
 
 I also tested LeanPool because it is common third-party object pool asset, and it was also recommended as a comparison
 
@@ -79,6 +79,36 @@ This gives the comparison between
 
 
 ## 3. Benchmarking Tool
+
+As i explained before, our benchmarking tool here is will be the `stressTest.cs`
+
+the benchmarking works by spawning large amount of objects at once, then it will remove them again, and repeating this pattern again for 500 frames.
+
+```text
+spawn objects -> keep them active for a few frames -> remove objects -> repeat
+```
+
+this makes the test heavy enough to compare the performance difference between normal spawning, my custom pool, and leanpool.
+
+the benchmark records these values on every frame:
+
+- `frame`: the current frame
+- `method`: the method being tested, baseline/v1/leanpool
+- `spawnAmount`: how many objects are used in the test
+- `fps`: frames per second
+- `frameTime_ms`: how long the frame took in milliseconds
+- `gc_alloc_kb`: how much GC memory was allocated in that frame
+- `isSpawned`: whether the objects are currently active or removed
+
+At the end of the test, the script writes these results into a CSV file, which also includes:
+
+- `AVERAGE`: average of fps, frametime, GC allocation
+- `PEAK` : highest frametime and GC allocation
+
+The benchmark script uses `ProfilerRecorder` to record `GC Allocated In Frame`, this is used because object pooling should reduce unnecessary memory allocation compared to repeatedly using instantiate() and destroy()
+
+The benchmark stops after 500 frames so every method is tested for the same amount of time.
+
 
 ## 4. Test Setup
 
