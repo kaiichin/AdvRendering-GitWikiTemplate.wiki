@@ -112,6 +112,29 @@ The benchmark stops after 500 frames so every method is tested for the same amou
 
 ## 4. Test Setup
 
+For the benchmark, i will be testing three different methods
+
+1. The first method is the baseline. This uses normal Unity `instantiate()` to create objects and `destroy()` to remove them, this will be used for the baseline comparison point since it shows how unity performs without object pooling
+
+2. The second method is V1, which is my own custom queue based object pool, it will uses `ObjectPool.Get()` to take an object from the pool, and `ObjectPool.Return()` to return it back to the pool
+
+3. The third method is LeanPool, this is a third-party object pooling asset and it uses `LeanPool.Spawn()` to spawn objects and `LeanPool.Despawn()` to return them.
+
+All methods were tested using the same scene, same prefab, same benchmark script, and same computer, it is important because the comparison should only be about the spawning method but not different test conditions
+
+The object amounts tested were:
+
+- `10,000`
+- `30,000`
+- `50,000`
+- `100,000`
+
+Each test ran for 500 frames
+
+For the pooling tests, the pool size/preload amount was set to match the spawn amount, For example like when testing `10,000` objects, the custom object pool size and LeanPool preload were set to `10,000`
+
+This was done so the pool already had enough objects prepared before the benchmark started.
+
 ## 5. Results And Analysis
 
 ### 10,000 Objects
