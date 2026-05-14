@@ -2,6 +2,98 @@
 
 ## 1. Research
 
+For this project, I researched object pooling as a Unity optimization technique.
+
+Object pooling means that objects are created before they are needed, stored somewhere, and reused later instead of being created and destroyed all the time. Unity Learn explains that object pooling is useful when a project rapidly creates and destroys the same GameObject many times, because this can put extra work on the CPU.
+
+This matches my project idea, because I wanted to test what happens when Unity has to spawn and remove a large amount of objects repeatedly.
+
+Normally in Unity, I can create an object with `Instantiate()` and remove it with `Destroy()`. This is easy to use, but it can become expensive when it happens many times. For example, if a game constantly spawns bullets, projectiles, enemies, or effects, then creating and destroying every object can create performance cost.
+
+Object pooling changes that workflow.
+
+Instead of this:
+
+`create object -> use object -> destroy object -> create again`
+
+The pooling workflow is:
+
+`create object once -> disable object -> reuse object -> return object to pool`
+
+This is why my custom pool works by creating inactive objects at the start. When an object is needed, the pool activates it. When it is done, the pool disables it and puts it back into the queue.
+
+Unity's garbage collection documentation also explains why this matters for memory. Temporary allocations can affect performance because the garbage collector later has to clean them up. Unity recommends reducing frequent managed heap allocations as much as possible, ideally close to `0 bytes per frame`.
+
+This is why I included `gc_alloc_kb` in my benchmark. I did not only want to test FPS, because FPS can jump a lot. I also wanted to test frame time and GC allocation, because those show the cost more clearly.
+
+### Why Object Pooling Is Useful
+
+Object pooling is useful when the same type of object appears and disappears many times.
+
+Examples are:
+
+- bullets
+- projectiles
+- enemies
+- particles
+- temporary effects
+- damage numbers
+- pooled UI elements
+
+For these kinds of objects, it often does not make sense to fully destroy them if they will be needed again soon. It is usually better to deactivate them and reuse them later.
+
+In my project, the `stressTest.cs` script creates a very heavy version of this situation. It spawns thousands of objects, removes them again, and repeats this pattern for 500 frames. This makes it easier to compare the performance difference between normal spawning and object pooling.
+
+### Complexity
+
+My custom pool uses a `Queue<GameObject>`.
+
+The setup cost is `O(n)` because the pool creates `n` objects at the start. For example, if the pool size is `10,000`, it creates `10,000` inactive objects during setup.
+
+After setup, getting and returning objects is simpler:
+
+- `Get()` takes one object from the queue
+- `Return()` puts one object back into the queue
+
+Queue enqueue and dequeue operations are normally `O(1)`, which means they are constant time operations. This makes the pool simple and predictable.
+
+The trade-off is memory. The pool keeps objects alive even when they are inactive. So object pooling can improve runtime spawning cost, but it uses more memory upfront because the objects are pre-created.
+
+### Baseline
+
+The baseline in this project is normal Unity spawning.
+
+The baseline uses:
+
+- `Instantiate()` to create objects
+- `Destroy()` to remove objects
+
+This is important because a benchmark needs something to compare against. Without the baseline, I would not know if my object pool is actually better or worse.
+
+### LeanPool
+
+I also tested LeanPool as a third-party comparison. LeanPool is a Unity Asset Store pooling asset. I used it because it gives a comparison between my own simple custom pool and an existing pooling solution.
+
+In the benchmark, LeanPool uses:
+
+- `LeanPool.Spawn(prefab)`
+- `LeanPool.Despawn(object)`
+
+This allowed me to compare three methods:
+
+- `Baseline`: normal `Instantiate()` and `Destroy()`
+- `V1`: my custom queue-based object pool
+- `LeanPool`: third-party pooling asset
+
+### Sources
+
+- Unity Learn. Introduction to Object Pooling. https://learn.unity.com/tutorial/introduction-to-object-pooling
+- Unity Learn. Use object pooling to boost performance of C# scripts in Unity. https://learn.unity.com/course/design-patterns/tutorial/use-object-pooling-to-boost-performance-of-c-scripts-in-unity
+- Unity Manual. Garbage collection best practices. https://docs.unity3d.com/2022.3/Documentation/Manual/performance-garbage-collection-best-practices.html
+- Unity Manual. Memory Profiler module. https://docs.unity.cn/Manual/ProfilerMemory.html
+- Unity Scripting API. ProfilerRecorder.StartNew. https://docs.unity.cn/2020.3/Documentation/ScriptReference/Unity.Profiling.ProfilerRecorder.StartNew.html
+- Unity Asset Store. Lean Pool. https://marketplace.unity.com/packages/tools/utilities/lean-pool-35666
+
 ## 2. Implementation
 
 ### Normal Demo Scripts
