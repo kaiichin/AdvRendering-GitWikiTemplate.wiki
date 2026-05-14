@@ -137,13 +137,108 @@ This was done so the pool already had enough objects prepared before the benchma
 
 ## 5. Results And Analysis
 
+In this section, I compare the benchmark results between `Baseline`, `V1`, and `LeanPool`.
+
+The baseline uses normal Unity `Instantiate()` and `Destroy()`.  
+V1 is my own queue-based object pool.  
+LeanPool is the third-party object pooling asset.
+
+The benchmark was tested with four spawn amounts:
+
+- `10,000`
+- `30,000`
+- `50,000`
+- `100,000`
+
+For every workload, I created charts for FPS, frame time, and GC allocation.
+
+One important thing I noticed is that FPS can be unstable in this test because the benchmark runs in spawn/remove waves. Some frames are very heavy, and some frames are lighter. Because of that, I use `frameTime_ms` as the main performance metric, because it shows more clearly how expensive each frame is.
+
+### Summary Table
+
+| Spawn Amount | Method | Avg FPS | Avg Frame Time (ms) | Peak Frame Time (ms) | Avg GC (KB) | Peak GC (KB) |
+|---|---|---:|---:|---:|---:|---:|
+| 10,000 | Baseline | 104.8 | 21.66 | 101.84 | 279.28 | 14773.68 |
+| 10,000 | V1 | 128.9 | 14.62 | 44.11 | 234.00 | 7775.15 |
+| 10,000 | LeanPool | 119.9 | 22.52 | 103.02 | 401.33 | 9988.39 |
+| 30,000 | Baseline | 53.0 | 62.63 | 332.36 | 763.60 | 61344.34 |
+| 30,000 | V1 | 51.8 | 41.12 | 121.11 | 597.28 | 18422.15 |
+| 30,000 | LeanPool | 49.0 | 72.90 | 333.33 | 1057.09 | 11097.29 |
+| 50,000 | Baseline | 39.3 | 96.83 | 333.33 | 3457.39 | 134988.20 |
+| 50,000 | V1 | 36.6 | 72.26 | 222.88 | 3055.44 | 31764.03 |
+| 50,000 | LeanPool | 28.4 | 111.60 | 333.33 | 3930.69 | 35864.33 |
+| 100,000 | Baseline | 29.0 | 148.26 | 333.33 | 6875.46 | 278201.50 |
+| 100,000 | V1 | 18.8 | 130.76 | 333.33 | 6037.21 | 55650.54 |
+| 100,000 | LeanPool | 12.0 | 163.05 | 333.33 | 11895.95 | 60250.55 |
+
 ### 10,000 Objects
+
+![10k FPS](https://github.com/kaiichin/AdvRendering-GitWikiTemplate/blob/main/Graphs%20and%20Images/10k_fps.png?raw=true)
+
+![10k Frame Time](https://github.com/kaiichin/AdvRendering-GitWikiTemplate/blob/main/Graphs%20and%20Images/10k_frametime.png?raw=true)
+
+![10k GC Allocation](https://github.com/kaiichin/AdvRendering-GitWikiTemplate/blob/main/Graphs%20and%20Images/10k_gc.png?raw=true)
+
+At `10,000` objects, V1 performed the best overall. It had the highest average FPS and the lowest average frame time. V1 had an average frame time of `14.62 ms`, while baseline had `21.66 ms` and LeanPool had `22.52 ms`.
+
+The GC chart also shows that V1 had the lowest average GC allocation at `234.00 KB`. Baseline had `279.28 KB`, and LeanPool had `401.33 KB`.
+
+This means that at the lowest workload, my custom pool already reduced frame time and GC allocation compared to normal `Instantiate()` / `Destroy()`.
 
 ### 30,000 Objects
 
+![30k FPS](https://github.com/kaiichin/AdvRendering-GitWikiTemplate/blob/main/Graphs%20and%20Images/30k_fps.png?raw=true)
+
+![30k Frame Time](https://github.com/kaiichin/AdvRendering-GitWikiTemplate/blob/main/Graphs%20and%20Images/30k_frametime.png?raw=true)
+
+![30k GC Allocation](https://github.com/kaiichin/AdvRendering-GitWikiTemplate/blob/main/Graphs%20and%20Images/30k_gc.png?raw=true)
+
+At `30,000` objects, the test became much heavier. V1 still had the best average frame time, with `41.12 ms`. Baseline had `62.63 ms`, and LeanPool had `72.90 ms`.
+
+The FPS chart is a bit less clear here because the values jump a lot between spawn and remove frames. Even though baseline has slightly higher average FPS than V1, the frame time chart shows that V1 is more stable and has lower frame cost overall.
+
+For GC allocation, baseline had a very large peak at `61344.34 KB`. V1 had lower average GC allocation than baseline, which supports the idea that reusing objects can reduce memory pressure.
+
 ### 50,000 Objects
 
+![50k FPS](https://github.com/kaiichin/AdvRendering-GitWikiTemplate/blob/main/Graphs%20and%20Images/50k_fps.png?raw=true)
+
+![50k Frame Time](https://github.com/kaiichin/AdvRendering-GitWikiTemplate/blob/main/Graphs%20and%20Images/50k_frametime.png?raw=true)
+
+![50k GC Allocation](https://github.com/kaiichin/AdvRendering-GitWikiTemplate/blob/main/Graphs%20and%20Images/50k_gc.png?raw=true)
+
+At `50,000` objects, the difference between the methods became clearer in frame time. V1 had an average frame time of `72.26 ms`, while baseline had `96.83 ms` and LeanPool had `111.60 ms`.
+
+Baseline and LeanPool both reached peak frame times around `333.33 ms`, while V1 peaked lower at `222.88 ms`. This shows that V1 handled the heavy object waves better in this test.
+
+The GC chart shows very large baseline spikes, especially compared to V1. Baseline reached a peak GC allocation of `134988.20 KB`, while V1 peaked at `31764.03 KB`. This is a big difference and shows that normal spawning/destruction creates much more memory pressure.
+
 ### 100,000 Objects
+
+![100k FPS](https://github.com/kaiichin/AdvRendering-GitWikiTemplate/blob/main/Graphs%20and%20Images/100k_fps.png?raw=true)
+
+![100k Frame Time](https://github.com/kaiichin/AdvRendering-GitWikiTemplate/blob/main/Graphs%20and%20Images/100k_frametime.png?raw=true)
+
+![100k GC Allocation](https://github.com/kaiichin/AdvRendering-GitWikiTemplate/blob/main/Graphs%20and%20Images/100k_gc.png?raw=true)
+
+At `100,000` objects, every method became very expensive. This workload is already extremely heavy for Unity because it is activating, removing, storing, and processing a very large number of GameObjects.
+
+V1 still had the best average frame time at `130.76 ms`. Baseline had `148.26 ms`, and LeanPool had `163.05 ms`.
+
+The peak frame time reached `333.33 ms` for all methods, which means all methods hit very heavy frame spikes at this workload. This shows that object pooling helps, but it does not remove all performance cost when the object count becomes extremely high.
+
+The GC chart shows the biggest baseline memory spike in the whole test. Baseline reached `278201.50 KB` peak GC allocation, while V1 reached `55650.54 KB` and LeanPool reached `60250.55 KB`. This shows that pooling can greatly reduce the worst GC spikes compared to normal `Instantiate()` and `Destroy()`.
+
+### Overall Findings
+
+Across the tests, V1 gave the best overall result for frame time and GC allocation.
+
+The baseline was useful because it showed the cost of normal Unity `Instantiate()` and `Destroy()`. As the spawn amount increased, the baseline created very large GC spikes.
+
+LeanPool was useful as a third-party comparison. However, in this benchmark it was slower than my V1 pool. My explanation is that LeanPool is a more general-purpose pooling system with extra management and safety features, while my V1 pool is very simple and only does what this benchmark needs.
+
+The main result is that object pooling improved performance compared to normal spawning and destruction, especially when looking at frame time and GC allocation. However, very high object counts like `100,000` are still expensive, even with pooling.
+
 
 ## 6. Extra Experiment: LeanPool Optimized
 
