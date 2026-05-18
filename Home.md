@@ -2,33 +2,29 @@
 
 ## 1. Research
 
-For this project, I researched object pooling as a Unity optimization technique.
+For this project, I researched object pooling as a Unity optimization technique
 
-Object pooling means that objects are created before they are needed, stored somewhere, and reused later instead of being created and destroyed all the time. Unity Learn explains that object pooling is useful when a project rapidly creates and destroys the same GameObject many times, because this can put extra work on the CPU.
+Object pooling means that objects are created before they are needed, stored somewhere, and then reused later. So instead of Unity creating and destroying the same kind of object again and again, the object can be disabled, kept in a pool, and activated again when it is needed
 
-This matches my project idea, because I wanted to test what happens when Unity has to spawn and remove a large amount of objects repeatedly.
+This fits my project because my benchmark creates and removes a large amount of objects repeatedly. In a normal Unity setup, I would use `Instantiate()` to create an object and `Destroy()` to remove it. This is easy, but it can become expensive when it happens many times. For example, in a shooter game, bullets are spawned constantly. If every bullet is created and destroyed every time, Unity has to keep doing extra work
 
-Normally in Unity, I can create an object with `Instantiate()` and remove it with `Destroy()`. This is easy to use, but it can become expensive when it happens many times. For example, if a game constantly spawns bullets, projectiles, enemies, or effects, then creating and destroying every object can create performance cost.
+Unity Learn explains object pooling as a way to reduce the CPU cost from rapidly creating and destroying GameObjects. Kodeco also explains that `Instantiate()` and `Destroy()` are fine in small amounts, but objects with short lifetimes can become a problem when they are created and destroyed many times per second
 
-Object pooling changes that workflow.
-
-Instead of this:
+So instead of this:
 
 `create object -> use object -> destroy object -> create again`
 
-The pooling workflow is:
+the pooling workflow becomes:
 
 `create object once -> disable object -> reuse object -> return object to pool`
 
-This is why my custom pool works by creating inactive objects at the start. When an object is needed, the pool activates it. When it is done, the pool disables it and puts it back into the queue.
+In my custom pool, the objects are created at the start and set inactive. When an object is needed, the pool activates it. When the object is done, it gets disabled and placed back into the queue. Also in Unity's garbage collection documentation also explains why this matters. Temporary allocations can affect performance because the garbage collector has to clean them later. Unity recommends reducing frequent managed heap allocations as much as possible, ideally close to `0 bytes per frame`
 
-Unity's garbage collection documentation also explains why this matters for memory. Temporary allocations can affect performance because the garbage collector later has to clean them up. Unity recommends reducing frequent managed heap allocations as much as possible, ideally close to `0 bytes per frame`.
+Because of that, I did not only measure FPS. I also measured `frameTime_ms` and `gc_alloc_kb`, because FPS can jump around a lot. Frame time and GC allocation show the performance cost more clearly
 
-This is why I included `gc_alloc_kb` in my benchmark. I did not only want to test FPS, because FPS can jump a lot. I also wanted to test frame time and GC allocation, because those show the cost more clearly.
+### Why object pooling is useful
 
-### Why Object Pooling Is Useful
-
-Object pooling is useful when the same type of object appears and disappears many times.
+Object pooling is useful when the same object type appears and disappears many times
 
 Examples are:
 
@@ -38,181 +34,184 @@ Examples are:
 - particles
 - temporary effects
 - damage numbers
-- pooled UI elements
+- UI elements that are reused
 
-For these kinds of objects, it often does not make sense to fully destroy them if they will be needed again soon. It is usually better to deactivate them and reuse them later.
+For these objects, destroying them fully does not always make sense, because the game will probably need the same object again soon
 
-In my project, the `stressTest.cs` script creates a very heavy version of this situation. It spawns thousands of objects, removes them again, and repeats this pattern for 500 frames. This makes it easier to compare the performance difference between normal spawning and object pooling.
+In my project, `stressTest.cs` creates a heavier version of this situation. It spawns thousands of objects, removes them again, and repeats this for 500 frames. This makes the performance difference easier to see
 
 ### Complexity
 
-My custom pool uses a `Queue<GameObject>`.
+My custom pool uses a `Queue<GameObject>`
 
-The setup cost is `O(n)` because the pool creates `n` objects at the start. For example, if the pool size is `10,000`, it creates `10,000` inactive objects during setup.
+The setup cost is `O(n)` because the pool creates `n` objects at the start. For example, if the pool size is `10,000`, it creates `10,000` inactive objects before the test starts
 
-After setup, getting and returning objects is simpler:
+After that, using the pool is simpler:
 
 - `Get()` takes one object from the queue
 - `Return()` puts one object back into the queue
 
-Queue enqueue and dequeue operations are normally `O(1)`, which means they are constant time operations. This makes the pool simple and predictable.
+Queue enqueue and dequeue operations are normally `O(1)`, so getting and returning objects should be constant time
 
-The trade-off is memory. The pool keeps objects alive even when they are inactive. So object pooling can improve runtime spawning cost, but it uses more memory upfront because the objects are pre-created.
+The trade-off is memory. The pool keeps objects alive even when they are inactive. So object pooling can reduce runtime spawning cost, but it uses more memory upfront because the objects are already created
 
 ### Baseline
 
-The baseline in this project is normal Unity spawning.
+The baseline in this project is normal Unity spawning
 
 The baseline uses:
 
 - `Instantiate()` to create objects
 - `Destroy()` to remove objects
 
-This is important because a benchmark needs something to compare against. Without the baseline, I would not know if my object pool is actually better or worse.
+I need this baseline because without it, I cannot tell if my object pool is actually better or worse
 
 ### LeanPool
 
-I also tested LeanPool as a third-party comparison. LeanPool is a Unity Asset Store pooling asset. I used it because it gives a comparison between my own simple custom pool and an existing pooling solution.
+I also tested LeanPool as a third-party comparison. LeanPool is a free pooling asset from the Unity Asset Store
 
 In the benchmark, LeanPool uses:
 
 - `LeanPool.Spawn(prefab)`
 - `LeanPool.Despawn(object)`
 
-This allowed me to compare three methods:
+This gives me three methods to compare:
 
 - `Baseline`: normal `Instantiate()` and `Destroy()`
 - `V1`: my custom queue-based object pool
-- `LeanPool`: third-party pooling asset
+- `LeanPool`: third-party object pooling asset
 
 ### Sources
 
-- Unity Learn. Introduction to Object Pooling. https://learn.unity.com/tutorial/introduction-to-object-pooling
-- Unity Learn. Use object pooling to boost performance of C# scripts in Unity. https://learn.unity.com/course/design-patterns/tutorial/use-object-pooling-to-boost-performance-of-c-scripts-in-unity
-- Unity Manual. Garbage collection best practices. https://docs.unity3d.com/2022.3/Documentation/Manual/performance-garbage-collection-best-practices.html
-- Unity Manual. Memory Profiler module. https://docs.unity.cn/Manual/ProfilerMemory.html
-- Unity Scripting API. ProfilerRecorder.StartNew. https://docs.unity.cn/2020.3/Documentation/ScriptReference/Unity.Profiling.ProfilerRecorder.StartNew.html
-- Unity Asset Store. Lean Pool. https://marketplace.unity.com/packages/tools/utilities/lean-pool-35666
+- Unity Learn. Introduction to Object Pooling. https://learn.unity.com/course/planning-for-top-performance-companion-toolkit/tutorial/introduction-to-object-pooling
+- Kodeco. Object Pooling in Unity. https://www.kodeco.com/847-object-pooling-in-unity#toc-anchor-001
+- YouTube tutorial used during early research. https://www.youtube.com/watch?v=ham_w48aRJ4
+- Unity Manual. Garbage collector overview. https://docs.unity3d.com/6000.3/Documentation/Manual/performance-garbage-collector.html
+- Unity. How to use Unity's memory profiling tools. https://unity.com/how-to/use-memory-profiling-unity#memory-profiling
+- Unity Asset Store. Lean Pool. https://assetstore.unity.com/packages/tools/utilities/lean-pool-35666
 
 ## 2. Implementation
 
-### Normal Demo Scripts
-- Spawner.cs
-- PooledObject.cs
+### Scripts used
 
-### Benchmark Scripts
-- ObjectPool.cs
-- stressTest.cs
+Normal demo scripts:
+
+- `Spawner.cs`
+- `PooledObject.cs`
+
+Benchmark scripts:
+
+- `ObjectPool.cs`
+- `stressTest.cs`
 - LeanPool
 
+In this project, I made two ways to test object pooling
 
-In this project, i made two ways to test Object Pooling.
+The first one is a normal demo setup. This shows how object pooling could be used in a simple gameplay situation, for example spawning bullets over time and the second one is the benchmark setup. This is the main setup for the final analysis, because it creates a heavier stress test and saves the performance results into CSV files
 
-The first one is a normal setup, this one show how object pooling would be used in a simple gameplay situation, like spawning bullets over time 
+### Normal demo setup
 
-The second one is the benchmark setup, this is the important one since this our main analysis and will discuss the final results, because this creates a heavy stress test and saves the performance in CSV files, then we will compare the results.
+The normal demo setup uses `Spawner.cs` and `PooledObject.cs`. Then `Spawner.cs` spawns objects repeatedly based on the spawn rate. It has a `Use Pool` checkbox, so I can switch between normal spawning and object pooling
 
+If `Use Pool` is off, the script uses the normal Unity way:
 
-### Normal Demo Setup
+`Instantiate()` -> spawn object  
+`Destroy()` -> remove object
 
-The normal demo setup uses the `spawner.cs` and `PooledObject.cs`
+If `Use Pool` is on, the script uses my custom object pool from `ObjectPool.cs`
 
-the `Spawner.cs` is used to spawn objects repeteadly based on their spawn rate. it has a UsePool checkbox, so it can switch between normal spawning and object pooling
+`PooledObject.cs` is attached to the spawned object itself. It has a timer, and when the timer finishes, the object returns itself back to the pool
 
-so if usePool is off, the script will use normal instantiate method, where they spawn and delete the object.
-and if usePool is on, the script will use the object pooling method from another script which is the `ObjectPool.cs`
+This setup helped me understand how object pooling works in a normal Unity scene
 
-`PooledObject.cs` is attached to the spawned object itself, it has a timer and after it finishes the object will return by itself back to the pool by using this script.
+### Benchmark setup
 
-this setup help me understand how object pooling works in a normal Unity scene.
+The benchmark setup mainly uses `stressTest.cs`. This is the script I used for the final testing
 
+Instead of spawning objects slowly over time, `stressTest.cs` spawns a large amount of objects at once. Then it removes them again and repeats the pattern until the test reaches 500 frames. This makes the performance difference easier to see, because the benchmark is much heavier than the normal demo setup
 
-### Benchmark Setup
+The benchmark also has settings in the Unity Inspector, such as:
 
-The benchmark setup are mainly in the `stressTest.cs` script, this is the main script used for the final testing
+- `prefab`
+- `spawnAmount`
+- `usePool`
+- `useLeanPool`
 
-in this setup, instead of spawning objects slowly over time, `stressTest.cs` spawns a large amount of objects at once, removes them again and repeats that pattern until it reaches 500 frames
+This makes it easier to reuse the same benchmark script for different tests
 
-the performance difference is easier to see since the test is much heavier then the normal demo setup.
+### Custom object pool
 
 `ObjectPool.cs` is my custom object pool
 
-so how it works is at start it will creates a queue of inactive objects, the amount of pre-created objects is controlled by the size value in Unity
+At the start, it creates a queue of inactive objects. The amount of pre-created objects is controlled by the `size` value in Unity
 
-then when an object is needed, the scripts will uses the Get() to take one object from the queue and activate the object and when the objects is done, the scripts then will use Return() to deactivate it and put back into the queue.
+- When an object is needed, the script uses `Get()` to take one object from the queue and activate it
+- When the object is done, the script uses `Return()` to deactivate it and put it back into the queue
 
-so instead of creating and destroying object again and again, it will reused the same objects.
+So instead of creating and destroying objects again and again, it reuses the same objects
 
-`LeanPool.cs`
+### LeanPool
 
-I also tested LeanPool because it is common third-party object pool asset, and it was also recommended as a comparison
+I also tested LeanPool because it is a common Unity pooling asset, and it was recommended as a comparison
 
-for LeanPool, the benchmark use:
+For LeanPool, the benchmark uses:
 
 ```csharp
 LeanPool.Spawn(prefab);
 ```
-
-to spawn an object
+to spawn an object, and:
 
 ```csharp
 LeanPool.Despawn(spawnedObjects[i]);
 ```
+to return the object back to LeanPool
 
-to return the object back to leanPool
-
+This gives me a comparison between my own simple pool and an existing pooling asset
 
 ### Comparison
+The final benchmark compares three methods:
+1. Normal Unity Instantiate() / Destroy() -> Baseline
+2. My own queue-based pool -> V1 / ObjectPool
+3. LeanPool -> third party pool comparison
 
-This gives the comparison between
-1. Normal unity Instantiate/Destroy -> Baseline
-2. My own custom queue-based pool -> ObjectPool
-3. LeanPool
+## 3. Benchmarking tool
 
-
-## 3. Benchmarking Tool
-
-As i explained before, our benchmarking tool here is will be the `stressTest.cs`
-
-the benchmarking works by spawning large amount of objects at once, then it will remove them again, and repeating this pattern again for 500 frames.
+The main benchmarking tool for this project is `stressTest.cs`. The benchmark works by spawning a large amount of objects at once, keeping them active for a few frames, removing them again, and then repeating the same pattern for 500 frames
 
 ```text
 spawn objects -> keep them active for a few frames -> remove objects -> repeat
 ```
 
-this makes the test heavy enough to compare the performance difference between normal spawning, my custom pool, and leanpool.
+This makes the test heavy enough to compare the performance difference between normal spawning, my custom pool, and LeanPool
 
-the benchmark records these values on every frame:
+The benchmark records these values every frame:
+- frame: the current benchmark frame
+- method: the method being tested, such as baseline, v1, or leanpool
+- spawnAmount: how many objects are used in the test
+- fps: frames per second
+- frameTime_ms: how long the frame took in milliseconds
+- gc_alloc_kb: how much GC memory was allocated in that frame
+- isSpawned: whether the objects are currently active or already removed
 
-- `frame`: the current frame
-- `method`: the method being tested, baseline/v1/leanpool
-- `spawnAmount`: how many objects are used in the test
-- `fps`: frames per second
-- `frameTime_ms`: how long the frame took in milliseconds
-- `gc_alloc_kb`: how much GC memory was allocated in that frame
-- `isSpawned`: whether the objects are currently active or removed
+At the end of the test, the script writes the results into a CSV file. The CSV also includes summary rows:
+- AVERAGE: average FPS, average frame time, and average GC allocation
+- PEAK: highest frame time and highest GC allocation
 
-At the end of the test, the script writes these results into a CSV file, which also includes:
+The benchmark uses ProfilerRecorder to record GC Allocated In Frame. I used this because object pooling should reduce unnecessary memory allocation compared to repeatedly using Instantiate() and Destroy().
 
-- `AVERAGE`: average of fps, frametime, GC allocation
-- `PEAK` : highest frametime and GC allocation
+The benchmark stops after 500 frames, so every method is tested for the same amount of time.
 
-The benchmark script uses `ProfilerRecorder` to record `GC Allocated In Frame`, this is used because object pooling should reduce unnecessary memory allocation compared to repeatedly using instantiate() and destroy()
+## 4. Test setup
 
-The benchmark stops after 500 frames so every method is tested for the same amount of time.
+For the benchmark, I tested three different methods
 
+1. The first method is the baseline. This uses normal Unity `Instantiate()` to create objects and `Destroy()` to remove them. I used this as the comparison point, because it shows how Unity performs without object pooling
 
-## 4. Test Setup
+2. The second method is V1, which is my own queue-based object pool. It uses `ObjectPool.Get()` to take an object from the pool, and `ObjectPool.Return()` to return it back to the pool
 
-For the benchmark, i will be testing three different methods
+3. The third method is LeanPool. This is a third-party object pooling asset. It uses `LeanPool.Spawn()` to spawn objects and `LeanPool.Despawn()` to return them
 
-1. The first method is the baseline. This uses normal Unity `instantiate()` to create objects and `destroy()` to remove them, this will be used for the baseline comparison point since it shows how unity performs without object pooling
-
-2. The second method is V1, which is my own custom queue based object pool, it will uses `ObjectPool.Get()` to take an object from the pool, and `ObjectPool.Return()` to return it back to the pool
-
-3. The third method is LeanPool, this is a third-party object pooling asset and it uses `LeanPool.Spawn()` to spawn objects and `LeanPool.Despawn()` to return them.
-
-All methods were tested using the same scene, same prefab, same benchmark script, and same computer, it is important because the comparison should only be about the spawning method but not different test conditions
+All methods were tested with the same scene, same prefab, same benchmark script, and same computer. This is important because the comparison should only be about the spawning method, not different test conditions
 
 The object amounts tested were:
 
@@ -223,17 +222,11 @@ The object amounts tested were:
 
 Each test ran for 500 frames
 
-For the pooling tests, the pool size/preload amount was set to match the spawn amount, For example like when testing `10,000` objects, the custom object pool size and LeanPool preload were set to `10,000`
+For the pooling tests, the pool size or preload amount was set to match the spawn amount. For example, when testing `10,000` objects, the custom object pool size and LeanPool preload were also set to `10,000`. This was done so the pool already had enough objects prepared before the benchmark started
 
-This was done so the pool already had enough objects prepared before the benchmark started.
+## 5. Results and analysis
 
-## 5. Results And Analysis
-
-In this section, I compare the benchmark results between `Baseline`, `V1`, and `LeanPool`.
-
-The baseline uses normal Unity `Instantiate()` and `Destroy()`.  
-V1 is my own queue-based object pool.  
-LeanPool is the third-party object pooling asset.
+In this section, I compare the benchmark results between `Baseline`, `V1`, and `LeanPool`
 
 The benchmark was tested with four spawn amounts:
 
@@ -242,28 +235,59 @@ The benchmark was tested with four spawn amounts:
 - `50,000`
 - `100,000`
 
-For every workload, I created charts for FPS, frame time, and GC allocation.
+For every workload, I made charts for FPS, frame time, and GC allocation
 
-One important thing I noticed is that FPS can be unstable in this test because the benchmark runs in spawn/remove waves. Some frames are very heavy, and some frames are lighter. Because of that, I use `frameTime_ms` as the main performance metric, because it shows more clearly how expensive each frame is.
+One thing I noticed is that FPS is not always the clearest value in this benchmark. The test runs in waves, so some frames spawn many objects and some frames remove them. Because of that, FPS can jump a lot
 
-### Summary Table
+For the main analysis, I focus more on `frameTime_ms` and `gc_alloc_kb`
 
-| Spawn Amount | Method | Avg FPS | Avg Frame Time (ms) | Peak Frame Time (ms) | Avg GC (KB) | Peak GC (KB) |
-|---|---|---:|---:|---:|---:|---:|
-| 10,000 | Baseline | 104.8 | 21.66 | 101.84 | 279.28 | 14773.68 |
-| 10,000 | V1 | 128.9 | 14.62 | 44.11 | 234.00 | 7775.15 |
-| 10,000 | LeanPool | 119.9 | 22.52 | 103.02 | 401.33 | 9988.39 |
-| 30,000 | Baseline | 53.0 | 62.63 | 332.36 | 763.60 | 61344.34 |
-| 30,000 | V1 | 51.8 | 41.12 | 121.11 | 597.28 | 18422.15 |
-| 30,000 | LeanPool | 49.0 | 72.90 | 333.33 | 1057.09 | 11097.29 |
-| 50,000 | Baseline | 39.3 | 96.83 | 333.33 | 3457.39 | 134988.20 |
-| 50,000 | V1 | 36.6 | 72.26 | 222.88 | 3055.44 | 31764.03 |
-| 50,000 | LeanPool | 28.4 | 111.60 | 333.33 | 3930.69 | 35864.33 |
-| 100,000 | Baseline | 29.0 | 148.26 | 333.33 | 6875.46 | 278201.50 |
-| 100,000 | V1 | 18.8 | 130.76 | 333.33 | 6037.21 | 55650.54 |
-| 100,000 | LeanPool | 12.0 | 163.05 | 333.33 | 11895.95 | 60250.55 |
+`frameTime_ms` shows how expensive each frame is. Lower frame time means Unity spent less time processing that frame
 
-### 10,000 Objects
+`gc_alloc_kb` shows how much memory was allocated in that frame. This is important for object pooling, because one of the goals is to reduce unnecessary allocations from repeatedly using `Instantiate()` and `Destroy()`
+
+### Summary tables
+
+#### Average frame time (ms)
+
+| Method | 10,000 | 30,000 | 50,000 | 100,000 |
+|---|---:|---:|---:|---:|
+| Baseline | 21.66 | 62.63 | 96.83 | 148.26 |
+| V1 | 14.62 | 41.12 | 72.26 | 130.76 |
+| LeanPool | 22.52 | 72.90 | 111.60 | 163.05 |
+
+#### Average GC allocation (KB)
+
+| Method | 10,000 | 30,000 | 50,000 | 100,000 |
+|---|---:|---:|---:|---:|
+| Baseline | 279.28 | 763.60 | 3457.39 | 6875.46 |
+| V1 | 234.00 | 597.28 | 3055.44 | 6037.21 |
+| LeanPool | 401.33 | 1057.09 | 3930.69 | 11895.95 |
+
+#### Average FPS
+
+| Method | 10,000 | 30,000 | 50,000 | 100,000 |
+|---|---:|---:|---:|---:|
+| Baseline | 104.8 | 53.0 | 39.3 | 29.0 |
+| V1 | 128.9 | 51.8 | 36.6 | 18.8 |
+| LeanPool | 119.9 | 49.0 | 28.4 | 12.0 |
+
+#### Peak frame time (ms)
+
+| Method | 10,000 | 30,000 | 50,000 | 100,000 |
+|---|---:|---:|---:|---:|
+| Baseline | 101.84 | 332.36 | 333.33 | 333.33 |
+| V1 | 44.11 | 121.11 | 222.88 | 333.33 |
+| LeanPool | 103.02 | 333.33 | 333.33 | 333.33 |
+
+#### Peak GC allocation (KB)
+
+| Method | 10,000 | 30,000 | 50,000 | 100,000 |
+|---|---:|---:|---:|---:|
+| Baseline | 14773.68 | 61344.34 | 134988.20 | 278201.50 |
+| V1 | 7775.15 | 18422.15 | 31764.03 | 55650.54 |
+| LeanPool | 9988.39 | 11097.29 | 35864.33 | 60250.55 |
+
+### 10,000 objects
 
 ![10k FPS](https://github.com/kaiichin/AdvRendering-GitWikiTemplate/blob/main/Graphs%20and%20Images/10k_fps.png?raw=true)
 
@@ -271,13 +295,11 @@ One important thing I noticed is that FPS can be unstable in this test because t
 
 ![10k GC Allocation](https://github.com/kaiichin/AdvRendering-GitWikiTemplate/blob/main/Graphs%20and%20Images/10k_gc.png?raw=true)
 
-At `10,000` objects, V1 performed the best overall. It had the highest average FPS and the lowest average frame time. V1 had an average frame time of `14.62 ms`, while baseline had `21.66 ms` and LeanPool had `22.52 ms`.
+At `10,000` objects, V1 performed the best overall. V1 had an average frame time of `14.62 ms`, while baseline had `21.66 ms` and LeanPool had `22.52 ms`. V1 also had the lowest average GC allocation at `234.00 KB`
 
-The GC chart also shows that V1 had the lowest average GC allocation at `234.00 KB`. Baseline had `279.28 KB`, and LeanPool had `401.33 KB`.
+My explanation is that V1 is very simple. It only takes an object from the queue and returns it later. Baseline still has to create and destroy objects, while LeanPool has more general pooling features around it
 
-This means that at the lowest workload, my custom pool already reduced frame time and GC allocation compared to normal `Instantiate()` / `Destroy()`.
-
-### 30,000 Objects
+### 30,000 objects
 
 ![30k FPS](https://github.com/kaiichin/AdvRendering-GitWikiTemplate/blob/main/Graphs%20and%20Images/30k_fps.png?raw=true)
 
@@ -285,13 +307,11 @@ This means that at the lowest workload, my custom pool already reduced frame tim
 
 ![30k GC Allocation](https://github.com/kaiichin/AdvRendering-GitWikiTemplate/blob/main/Graphs%20and%20Images/30k_gc.png?raw=true)
 
-At `30,000` objects, the test became much heavier. V1 still had the best average frame time, with `41.12 ms`. Baseline had `62.63 ms`, and LeanPool had `72.90 ms`.
+At `30,000` objects, the benchmark became much heavier
 
-The FPS chart is a bit less clear here because the values jump a lot between spawn and remove frames. Even though baseline has slightly higher average FPS than V1, the frame time chart shows that V1 is more stable and has lower frame cost overall.
+V1 still had the best average frame time with `41.12 ms`. Baseline had `62.63 ms`, and LeanPool had `72.90 ms`. For GC allocation, baseline had a very large peak at `61344.34 KB`. V1 had a lower average GC allocation than baseline, which supports the idea that reusing objects can reduce memory pressure. LeanPool had the lowest peak GC here, but its average frame time was worse. So LeanPool reduced one type of spike, but it did not make the test faster overall
 
-For GC allocation, baseline had a very large peak at `61344.34 KB`. V1 had lower average GC allocation than baseline, which supports the idea that reusing objects can reduce memory pressure.
-
-### 50,000 Objects
+### 50,000 objects
 
 ![50k FPS](https://github.com/kaiichin/AdvRendering-GitWikiTemplate/blob/main/Graphs%20and%20Images/50k_fps.png?raw=true)
 
@@ -299,13 +319,11 @@ For GC allocation, baseline had a very large peak at `61344.34 KB`. V1 had lower
 
 ![50k GC Allocation](https://github.com/kaiichin/AdvRendering-GitWikiTemplate/blob/main/Graphs%20and%20Images/50k_gc.png?raw=true)
 
-At `50,000` objects, the difference between the methods became clearer in frame time. V1 had an average frame time of `72.26 ms`, while baseline had `96.83 ms` and LeanPool had `111.60 ms`.
+At `50,000` objects, the difference became easier to see
 
-Baseline and LeanPool both reached peak frame times around `333.33 ms`, while V1 peaked lower at `222.88 ms`. This shows that V1 handled the heavy object waves better in this test.
+V1 had an average frame time of `72.26 ms`. Baseline had `96.83 ms`, and LeanPool had `111.60 ms`. Baseline and LeanPool both reached peak frame times around `333.33 ms`, while V1 peaked lower at `222.88 ms`. This means V1 handled the heavy waves better in this test. The GC chart also shows why pooling helps. Baseline reached a peak GC allocation of `134988.20 KB`, while V1 peaked at `31764.03 KB`. Normal spawning and destroying created much larger memory spikes.
 
-The GC chart shows very large baseline spikes, especially compared to V1. Baseline reached a peak GC allocation of `134988.20 KB`, while V1 peaked at `31764.03 KB`. This is a big difference and shows that normal spawning/destruction creates much more memory pressure.
-
-### 100,000 Objects
+### 100,000 objects
 
 ![100k FPS](https://github.com/kaiichin/AdvRendering-GitWikiTemplate/blob/main/Graphs%20and%20Images/100k_fps.png?raw=true)
 
@@ -313,24 +331,21 @@ The GC chart shows very large baseline spikes, especially compared to V1. Baseli
 
 ![100k GC Allocation](https://github.com/kaiichin/AdvRendering-GitWikiTemplate/blob/main/Graphs%20and%20Images/100k_gc.png?raw=true)
 
-At `100,000` objects, every method became very expensive. This workload is already extremely heavy for Unity because it is activating, removing, storing, and processing a very large number of GameObjects.
+At `100,000` objects, every method became very expensive
 
-V1 still had the best average frame time at `130.76 ms`. Baseline had `148.26 ms`, and LeanPool had `163.05 ms`.
+V1 still had the best average frame time at `130.76 ms`. Baseline had `148.26 ms`, and LeanPool had `163.05 ms`. The peak frame time reached `333.33 ms` for all methods. This shows that object pooling helps, but it does not remove all performance cost when the object count becomes extremely high. The GC result is the clearest part here. Baseline reached `278201.50 KB` peak GC allocation. V1 reached `55650.54 KB`, and LeanPool reached `60250.55 KB`.
 
-The peak frame time reached `333.33 ms` for all methods, which means all methods hit very heavy frame spikes at this workload. This shows that object pooling helps, but it does not remove all performance cost when the object count becomes extremely high.
+So even though V1 was still heavy at `100,000` objects, it reduced the worst GC spike a lot compared to baseline.
 
-The GC chart shows the biggest baseline memory spike in the whole test. Baseline reached `278201.50 KB` peak GC allocation, while V1 reached `55650.54 KB` and LeanPool reached `60250.55 KB`. This shows that pooling can greatly reduce the worst GC spikes compared to normal `Instantiate()` and `Destroy()`.
-
-### Overall Findings
+### Overall findings
 
 Across the tests, V1 gave the best overall result for frame time and GC allocation.
 
-The baseline was useful because it showed the cost of normal Unity `Instantiate()` and `Destroy()`. As the spawn amount increased, the baseline created very large GC spikes.
+- The baseline was useful because it showed the cost of normal Unity `Instantiate()` and `Destroy()`. As the object amount increased, the baseline created very large GC spikes
+- V1 improved the result because it reused objects instead of creating and destroying them every time. Since the pool already had objects prepared, the benchmark mostly used `Get()` and `Return()` instead of constantly allocating new objects
+- LeanPool was useful as a comparison, but in this benchmark it was slower than V1. This does not mean LeanPool is bad. It means that for this specific stress test, my simple pool had less overhead. LeanPool is a more general system with extra features and safety, while V1 only does the simple queue reuse that this test needs
 
-LeanPool was useful as a third-party comparison. However, in this benchmark it was slower than my V1 pool. My explanation is that LeanPool is a more general-purpose pooling system with extra management and safety features, while my V1 pool is very simple and only does what this benchmark needs.
-
-The main result is that object pooling improved performance compared to normal spawning and destruction, especially when looking at frame time and GC allocation. However, very high object counts like `100,000` are still expensive, even with pooling.
-
+The main conclusion from the results is that object pooling can reduce frame time and GC allocation compared to normal spawning and destruction. The improvement becomes more obvious when the object count gets higher. However, very high object counts like `100,000` are still expensive, even with pooling
 
 ## 6. Extra Experiment: LeanPool Optimized
 
