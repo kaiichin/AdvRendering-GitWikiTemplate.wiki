@@ -87,9 +87,8 @@ This gives me three methods to compare:
 
 - Unity Learn. Introduction to Object Pooling. https://learn.unity.com/course/planning-for-top-performance-companion-toolkit/tutorial/introduction-to-object-pooling
 - Kodeco. Object Pooling in Unity. https://www.kodeco.com/847-object-pooling-in-unity#toc-anchor-001
-- YouTube tutorial used during early research. https://www.youtube.com/watch?v=ham_w48aRJ4
 - Unity Manual. Garbage collector overview. https://docs.unity3d.com/6000.3/Documentation/Manual/performance-garbage-collector.html
-- Unity. How to use Unity's memory profiling tools. https://unity.com/how-to/use-memory-profiling-unity#memory-profiling
+- Unity Scripting API. `ProfilerRecorder`. https://docs.unity3d.com/6000.3/Documentation/ScriptReference/Unity.Profiling.ProfilerRecorder.html
 - Unity Asset Store. Lean Pool. https://assetstore.unity.com/packages/tools/utilities/lean-pool-35666
 
 ## 2. Implementation
@@ -373,10 +372,11 @@ The main conclusion from the results is that object pooling can reduce frame tim
 
 ## 6. Extra Experiment: Unity built-in ObjectPool
 
-After the first benchmark, I wanted to try one more object pooling method. My V1 pool uses a normal `Queue<GameObject>`, so I wanted to see what happens if I use another pooling system. For this, I used Unity's built-in `ObjectPool<T>` from `UnityEngine.Pool`
+After the first benchmark, I wanted to try one more object pooling method. My V1 pool uses a normal `Queue<GameObject>`, so I wanted to see what happens if I use another pooling system
 
-I found this from Unity Learn and the Unity Scripting API. Unity Learn explains that Unity has a built-in object pooling system from Unity 2021 and later. The API documentation also explains that `ObjectPool<T>` is stack based. It uses `Get()` to take an object from the pool and `Release()` to return it.
-So I thought this was a good extra experiment because it is different from my own queue-based pool and also different from LeanPool 
+For this, I used Unity's built-in `ObjectPool<T>` from `UnityEngine.Pool`
+
+I found this from Unity Learn and the Unity Scripting API. Unity Learn explains that Unity has a built-in object pooling system from Unity 2021 and later. The API documentation also explains that `ObjectPool<T>` is stack based. It uses `Get()` to take an object from the pool and `Release()` to return it. So I thought this was a good extra experiment because it is different from my own queue-based pool and also different from LeanPool.
 
 With this, I can compare:
 
@@ -386,8 +386,6 @@ With this, I can compare:
 - normal `Instantiate()` and `Destroy()`
 
 I also used Unity's garbage collector documentation here because one of the goals of object pooling is to reduce unnecessary allocations. That is why I still compare `gc_alloc_kb`, not only FPS and frame time
-
-I also found a Data Intellect article about object pooling performance. This article is not about Unity, so I only use it as a general performance idea. The useful point from it is that object pooling should be measured, because it is not automatically faster in every situation. This matches my benchmark because I wanted to test if Unity's built-in pool actually improves the result, instead of just assuming it would
 
 ### What I changed
 
@@ -457,12 +455,17 @@ However, my V1 pool was still slightly faster overall. My explanation is that V1
 
 I think this extra test is useful because it shows that a built-in or more general solution is not always automatically faster in every benchmark. The result depends on the implementation and the test situation
 
+From this experiment, I think Unity's built-in ObjectPool is a good pooling method. It supports the same idea as my V1 pool, which is that reusing objects is better than constantly using `Instantiate()` and `Destroy()`.
+
+However, my V1 pool was still slightly faster overall. My explanation is that V1 is very simple. It only uses a queue with `Get()` and `Return()`. Unity's `ObjectPool<T>` is more general because it uses callbacks for create, get, release, and destroy. That makes it more flexible, but it can also add a bit of overhead.
+
+So for this benchmark, UnityPool was good, but my simple V1 pool still performed slightly better. I think this shows that a built-in solution is not always automatically the fastest option for every test. The result depends on how the pool is implemented and what the benchmark is doing.
+
 ### Sources used for this experiment
 
 - Unity Learn. Use object pooling to boost performance of C# scripts in Unity. https://learn.unity.com/course/design-patterns-unity-6/tutorial/use-object-pooling-to-boost-performance-of-c-scripts-in-unity
 - Unity Scripting API. `ObjectPool<T>`. https://docs.unity3d.com/6000.3/Documentation/ScriptReference/Pool.ObjectPool_1.html
 - Unity Manual. Garbage collector overview. https://docs.unity3d.com/6000.3/Documentation/Manual/performance-garbage-collector.html
-- Data Intellect. Pulling ahead with Object Pooling. https://dataintellect.com/blog/pulling-ahead-with-object-pooling/
 
 ## 7. Conclusion
 
