@@ -147,7 +147,7 @@ This makes it easier to reuse the same benchmark script for different tests
 
 `ObjectPool.cs` is my custom object pool
 
-At the start, it creates a queue of inactive objects. The amount of pre-created objects is controlled by the `size` value in Unity
+I used a queue because the objects in the pool are all the same type. For this benchmark, it does not matter which exact object gets reused, as long as the pool gives me one inactive object. The queue makes this simple because `Get()` takes one object from the front, and `Return()` puts it back at the end
 
 - When an object is needed, the script uses `Get()` to take one object from the queue and activate it
 - When the object is done, the script uses `Return()` to deactivate it and put it back into the queue
