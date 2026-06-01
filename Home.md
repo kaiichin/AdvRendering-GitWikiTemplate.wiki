@@ -20,7 +20,7 @@ the pooling workflow becomes:
 
 In my custom pool, the objects are created at the start and set inactive. When an object is needed, the pool activates it. When the object is done, it gets disabled and placed back into the queue
 
-Unity's garbage collection documentation also explains why this matters. Temporary allocations can affect performance because the garbage collector has to clean them later. Unity recommends reducing frequent managed heap allocations as much as possible, ideally close to `0 bytes per frame`
+Unity garbage collection documentation also explains why this matters. When Unity keeps creating temporary objects, those objects still use memory, even if they are only needed for a short time. After they are no longer used, the garbage collector has to clean that memory later. If this happens too often, the cleanup can cause frame spikes or stutter. Because of that, Unity recommends reducing frequent managed heap allocations as much as possible, ideally close to `0 bytes per frame`
 
 Because of that, I did not only measure FPS. I also measured `frameTime_ms` and `gc_alloc_kb`, because FPS can jump around a lot. Frame time and GC allocation show the performance cost more clearly
 
